@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#202c3e">
+  <title>Clash Progress Tracker</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="building-levels.js" defer></script>
+  <script src="research-levels.js" defer></script>
+  <script src="upgrade-data.js" defer></script>
+  <script src="hero-data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <p class="eyebrow">YOUR VILLAGE, AT A GLANCE</p>
+      <h1>Clash Progress Tracker</h1>
+      <p>Keep track of your buildings and upgrades between visits.</p>
+    </header>
+
+    <section class="card" aria-labelledby="import-title">
+      <details id="import-details">
+        <summary id="import-title">Import your village</summary>
+        <p>In Clash of Clans, go to Settings → More Settings → Data Export, tap Copy, then paste below.</p>
+        <form id="import-form">
+          <label for="village-data">Village export JSON</label>
+          <textarea id="village-data" rows="5" placeholder="Paste your village export here" required></textarea>
+          <button type="submit">Import village</button>
+        </form>
+      </details>
+      <p id="last-imported" class="hint">No village imported yet.</p>
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+
+    <div id="dashboard" hidden>
+      <section class="card" aria-labelledby="overview-title">
+        <h2 id="overview-title">Village overview</h2>
+        <p class="hint">Countdowns are estimates based on the export. Import again after starting upgrades or using boosts or magic items.</p>
+        <p class="hint">Builder numbers are assigned by time remaining, not by the game. Hero and trap upgrades can also use builders.</p>
+        <div id="builder-tiles" class="builder-grid"></div>
+        <p id="builder-notice" class="hint"></p>
+        <div id="research-tiles" class="research-grid" aria-label="Laboratory and pet upgrades"></div>
+      </section>
+
+      <section class="card" aria-labelledby="upgrades-title">
+        <h2 id="upgrades-title">Recommended Upgrade Order</h2>
+        <label for="recommendation-town-hall">Target Town Hall</label>
+        <select id="recommendation-town-hall">
+          <option value="15">Town Hall 15</option>
+          <option value="16">Town Hall 16</option>
+          <option value="17">Town Hall 17</option>
+          <option value="18" selected>Town Hall 18</option>
+        </select>
+        <div class="perks" aria-labelledby="perks-title">
+          <h3 id="perks-title">Active Perks</h3>
+          <p class="hint">Choose one discount per group. Tap a selected button again to turn it off.</p>
+          <div class="perk-group" role="group" aria-label="Builder Boost">
+            <strong>Builder Boost</strong>
+            <div class="perk-buttons">
+              <button type="button" data-perk="builder" data-discount="10" aria-pressed="false">10%</button>
+              <button type="button" data-perk="builder" data-discount="15" aria-pressed="false">15%</button>
+              <button type="button" data-perk="builder" data-discount="20" aria-pressed="false">20%</button>
+            </div>
+          </div>
+          <div class="perk-group" role="group" aria-label="Lab and Pet Boost">
+            <strong>Lab + Pet Boost</strong>
+            <div class="perk-buttons">
+              <button type="button" data-perk="research" data-discount="10" aria-pressed="false">10%</button>
+              <button type="button" data-perk="research" data-discount="15" aria-pressed="false">15%</button>
+              <button type="button" data-perk="research" data-discount="20" aria-pressed="false">20%</button>
+            </div>
+          </div>
+          <p class="hint">Discounts apply to future upgrades. Timers already in progress use the remaining time in your export.</p>
+          <p id="perks-status" class="hint" role="status"></p>
+        </div>
+        <p class="hint">Ranked by total remaining time per building, troop, spell, siege machine, or pet, longest first. Targets are planning goals and do not check current eligibility.</p>
+        <details class="recommendation-group">
+          <summary>Builders</summary>
+          <div class="totals-grid" aria-label="Remaining building costs and time">
+            <div class="builder-tile resource-gold"><strong>Gold</strong><span id="total-gold">—</span></div>
+            <div class="builder-tile resource-elixir"><strong>Elixir</strong><span id="total-elixir">—</span></div>
+            <div class="builder-tile resource-dark"><strong>Dark Elixir</strong><span id="total-dark-elixir">—</span></div>
+            <div class="builder-tile"><strong>Builder time</strong><span id="total-builder-time">—</span></div>
+          </div>
+          <p id="building-totals-note" class="hint"></p>
+          <div class="timeline-section" aria-labelledby="builder-timeline-title">
+            <h3 id="builder-timeline-title">Builder upgrade timeline</h3>
+            <p class="hint">A projection of the next five building or hero assignments across six builder slots. Each assignment covers all remaining levels for that item.</p>
+            <p id="builder-timeline-message" class="hint" role="status"></p>
+            <ol id="builder-timeline" class="timeline"></ol>
+          </div>
+          <p id="builder-candidates-message" class="hint"></p>
+          <ul id="builder-candidates" class="item-list"></ul>
+        </details>
+        <details class="recommendation-group">
+          <summary>Laboratory</summary>
+          <div class="totals-grid" aria-label="Remaining laboratory costs and time">
+            <div class="builder-tile resource-gold"><strong>Gold</strong><span id="lab-total-gold">—</span></div>
+            <div class="builder-tile resource-elixir"><strong>Elixir</strong><span id="lab-total-elixir">—</span></div>
+            <div class="builder-tile resource-dark"><strong>Dark Elixir</strong><span id="lab-total-dark-elixir">—</span></div>
+            <div class="builder-tile"><strong>Research time</strong><span id="lab-total-time">—</span></div>
+          </div>
+          <p id="lab-totals-note" class="hint"></p>
+          <div class="timeline-section" aria-labelledby="lab-timeline-title">
+            <h3 id="lab-timeline-title">Laboratory upgrade timeline</h3>
+            <p class="hint">A projection for the next five ranked items, based on your selected Town Hall. Each item is upgraded to its target before the next begins.</p>
+            <p id="lab-timeline-message" class="hint" role="status"></p>
+            <ol id="lab-timeline" class="timeline"></ol>
+          </div>
+          <p id="lab-candidates-message" class="hint"></p>
+          <ul id="lab-candidates" class="item-list"></ul>
+        </details>
+        <details class="recommendation-group">
+          <summary>Pet House</summary>
+          <div class="totals-grid" aria-label="Remaining pet costs and time">
+            <div class="builder-tile resource-gold"><strong>Gold</strong><span id="pet-total-gold">—</span></div>
+            <div class="builder-tile resource-elixir"><strong>Elixir</strong><span id="pet-total-elixir">—</span></div>
+            <div class="builder-tile resource-dark"><strong>Dark Elixir</strong><span id="pet-total-dark-elixir">—</span></div>
+            <div class="builder-tile"><strong>Pet upgrade time</strong><span id="pet-total-time">—</span></div>
+          </div>
+          <p id="pet-totals-note" class="hint"></p>
+          <div class="timeline-section" aria-labelledby="pet-timeline-title">
+            <h3 id="pet-timeline-title">Pet upgrade timeline</h3>
+            <p class="hint">A projection for the next five ranked pets, based on your selected Town Hall. Each pet is upgraded to its target before the next begins.</p>
+            <p id="pet-timeline-message" class="hint" role="status"></p>
+            <ol id="pet-timeline" class="timeline"></ol>
+          </div>
+          <p id="pet-candidates-message" class="hint"></p>
+          <ul id="pet-candidates" class="item-list"></ul>
+        </details>
+      </section>
+
+      <section class="card" aria-labelledby="buildings-title">
+        <h2 id="buildings-title">Building and hero progress</h2>
+        <p id="town-hall-status"></p>
+        <p class="hint">Targets are for your current Town Hall, assuming a maxed Hero Hall. Entries may represent multiple buildings. Missing or special entries are not counted; upgrades in progress use the exported level.</p>
+        <div class="stats progress-stats">
+          <div><strong id="remaining-levels">—</strong><span>Remaining building and hero levels</span></div>
+          <div><strong id="unknown-entries">—</strong><span>Entries not calculated</span></div>
+        </div>
+        <label class="filter-label"><input type="checkbox" id="needs-upgrades"> Show only buildings and heroes needing upgrades</label>
+        <p id="building-filter-message" class="hint" aria-live="polite"></p>
+        <h3>Buildings</h3>
+        <ul id="building-list" class="item-list"></ul>
+        <h3>Heroes</h3>
+        <p id="hero-progress-message" class="hint"></p>
+        <ul id="hero-list" class="item-list"></ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
