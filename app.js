@@ -232,7 +232,7 @@ function renderBuilderCandidates(village) {
     if (!work.costKnown || !work.timeKnown) incomplete++;
     totalTime += work.seconds * quantity;
     for (const resource of Object.keys(totals)) totals[resource] += work.costs[resource] * quantity;
-    candidates.push({ name, item: building, target, quantity, work });
+    candidates.push({ name, item: building, target, quantity, work, isHero: false });
   }
   for (const hero of village.heroes || []) {
     const data = heroData[hero.data];
@@ -243,11 +243,17 @@ function renderBuilderCandidates(village) {
     if (!work.costKnown || !work.timeKnown) incomplete++;
     totalTime += work.seconds;
     for (const resource of Object.keys(totals)) totals[resource] += work.costs[resource];
-    candidates.push({ name: data.name, item: hero, target, quantity: 1, work });
+    candidates.push({ name: data.name, item: hero, target, quantity: 1, work, isHero: true });
   }
   sortCandidates(candidates);
-  renderBuilderTimeline(village, candidates);
-  for (const candidate of candidates) addItem(list, candidate.name, candidateDetails(candidate, targetTownHall));
+  const heroes = candidates.filter(candidate => candidate.isHero);
+  const buildings = candidates.filter(candidate => !candidate.isHero);
+  const currentHeroCount = (village.heroes || []).filter(hero => Number.isFinite(hero.timer) && hero.timer > 0 &&
+    village.timestamp + hero.timer > Date.now() / 1000).length;
+  const availableHeroSlots = Math.max(0, 2 - currentHeroCount);
+  const nextHeroes = heroes.filter(candidate => !candidate.work.active).slice(0, availableHeroSlots);
+  renderBuilderTimeline(village, [...heroes, ...buildings]);
+  for (const candidate of [...nextHeroes, ...buildings]) addItem(list, candidate.name, candidateDetails(candidate, targetTownHall));
   document.getElementById("total-gold").textContent = totals.Gold.toLocaleString();
   document.getElementById("total-elixir").textContent = totals.Elixir.toLocaleString();
   document.getElementById("total-dark-elixir").textContent = totals["Dark Elixir"].toLocaleString();
@@ -258,7 +264,7 @@ function renderBuilderCandidates(village) {
     unknown + " entries have no usable target; " + incomplete + " candidates have incomplete cost or time data. " +
     (Array.isArray(village.heroes) ? "" : "The heroes category is missing from the export. ") + "Totals may be incomplete.";
   document.getElementById("builder-candidates-message").textContent = candidates.length
-    ? "Ranked by time per building or hero, including upgrades in progress; eligibility is not checked."
+    ? "Prioritizes up to two heroes, ranked by total time; " + currentHeroCount + " hero " + (currentHeroCount === 1 ? "upgrade is" : "upgrades are") + " estimated in progress. Other hero recommendations are hidden while those slots are occupied. Buildings follow by total time. Eligibility is not checked; refresh the export to confirm finished timers."
     : "No known building or hero candidates found for this target.";
 }
 
@@ -291,8 +297,9 @@ function renderBuilderTimeline(village, rankedCandidates) {
     return;
   }
   active.sort((a, b) => a.finish - b.finish);
-  const slots = Array.from({ length: 6 }, (_, index) => ({ number: index + 1, freeAt: active[index] ? Math.max(now, active[index].finish) : now }));
-  let notice = "Assumes six unlocked builders, immediate starts, sufficient resources, selected perks stay active, and uninterrupted upgrades to each target. Builder numbers are display slots.";
+  const slots = Array.from({ length: 6 }, (_, index) => ({ number: index + 1, freeAt: active[index] ? Math.max(now, active[index].finish) : now,
+    heroUntil: active[index]?.category === "Home hero" ? Math.max(now, active[index].finish) : now }));
+  let notice = "Prioritizes up to two simultaneous hero upgrades. Assumes six unlocked builders, immediate starts, sufficient resources, selected perks stay active, and uninterrupted upgrades to each target. Builder numbers are display slots.";
   addItem(timeline, "Now", "Projection starts: " + new Date(now).toLocaleString());
   active.forEach((entry, index) => {
     const detail = entry.finish > now ? "Estimated completion: " + new Date(entry.finish).toLocaleString()
@@ -319,9 +326,12 @@ function renderBuilderTimeline(village, rankedCandidates) {
   while (pending.length && displayed < 5) {
     slots.sort((a, b) => a.freeAt - b.freeAt || a.number - b.number);
     const slot = slots[0];
-    let index = pending.findIndex(item => item.readyAt <= slot.freeAt);
+    const activeHeroCount = slots.filter(current => current.heroUntil > slot.freeAt).length;
+    let index = pending.findIndex(item => item.readyAt <= slot.freeAt && (!item.candidate.isHero || activeHeroCount < 2));
     if (index < 0) {
-      slot.freeAt = Math.min(...pending.map(item => item.readyAt));
+      const nextEvents = [...pending.map(item => item.readyAt), ...slots.map(current => current.heroUntil)].filter(time => time > slot.freeAt);
+      if (!nextEvents.length) { notice += " No further upgrades can be scheduled with the current hero limit."; break; }
+      slot.freeAt = Math.min(...nextEvents);
       continue;
     }
     const assignment = pending[index];
@@ -339,6 +349,7 @@ function renderBuilderTimeline(village, rankedCandidates) {
       "Starts: " + new Date(slot.freeAt).toLocaleString() + " · Estimated finish: " + new Date(finish).toLocaleString());
     addTimelineCost(row, candidate.name, candidate.item, assignment.startingLevel, false, perks.builder);
     slot.freeAt = finish;
+    slot.heroUntil = candidate.isHero ? finish : 0;
     pending.splice(index, 1);
     displayed++;
   }
