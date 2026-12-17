@@ -55,6 +55,7 @@ details[open] summary { margin-bottom: 12px; }
 .totals-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
 .recommendation-group { border-top: 1px solid #e8edf2; padding-top: 14px; margin-top: 14px; }
 .recommendation-group summary { font-size: 1.05rem; }
+.hero-notice { background: #fff3d4; border-left: 4px solid #b97708; border-radius: 6px; color: #583b00; padding: 10px 12px; }
 .timeline-section { margin: 20px 0; }
 .timeline-section h3 { margin: 0 0 6px; font-size: 1rem; }
 .timeline { list-style: none; margin: 12px 0; padding: 0 0 0 15px; border-left: 2px solid #a4b6c7; }

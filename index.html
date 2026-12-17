@@ -78,6 +78,7 @@
         <p class="hint">Builder recommendations prioritize up to two heroes, then buildings. Each group is ranked by total remaining time, longest first. Targets are planning goals and do not check current eligibility.</p>
         <details class="recommendation-group">
           <summary>Builders</summary>
+          <p id="hero-priority-notice" class="hero-notice" role="status" hidden></p>
           <div class="totals-grid" aria-label="Remaining building costs and time">
             <div class="builder-tile resource-gold"><strong>Gold</strong><span id="total-gold">—</span></div>
             <div class="builder-tile resource-elixir"><strong>Elixir</strong><span id="total-elixir">—</span></div>
@@ -135,7 +136,7 @@
       <section class="card" aria-labelledby="buildings-title">
         <h2 id="buildings-title">Building and hero progress</h2>
         <p id="town-hall-status"></p>
-        <p class="hint">Targets are for your current Town Hall, assuming a maxed Hero Hall. Entries may represent multiple buildings. Missing or special entries are not counted; upgrades in progress use the exported level.</p>
+        <p class="hint">Building targets use your current Town Hall; hero targets use your exported Hero Hall level. Entries may represent multiple buildings. Missing or special entries are not counted; upgrades in progress use the exported level.</p>
         <div class="stats progress-stats">
           <div><strong id="remaining-levels">—</strong><span>Remaining building and hero levels</span></div>
           <div><strong id="unknown-entries">—</strong><span>Entries not calculated</span></div>
