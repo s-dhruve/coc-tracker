@@ -2,6 +2,40 @@
 
 A small mobile-friendly dashboard for a Clash of Clans village export. It runs in your browser; no account or API key is needed.
 
+## Git Steps
+1. Start from up-to-date main
+- `git switch main`
+- `git pull origin main`
+- `git switch -c feature/new-branch-name`
+
+2. Work, commit, push changes
+- `git add .`
+- `git commit -m "my message"`
+- `git push -u origin feature/new-branch-name`
+- - eval "$(ssh-agent -s)"
+- - ssh-add --apple-use-keychain ~/.ssh/id_ed25519
+- - ssh -T git@github.com
+git remote set-url origin git@github.com:YOUR-USERNAME/coc-tracker.git
+git push -u origin HEAD
+
+3. Finalize
+- Open GitHub and merge changes to main. Can delete feature branch once merged.
+- Go back to Step 1
+
+#### If switching between devices
+1. Push changes to feature branch
+- `git add .`
+- `git commit -m "my message"`
+- `git push -u origin feature/branch-name`
+
+2. On second device
+- If feature branch already exists on second device
+- `git switch feature/branch-name`
+- `git pull`
+- If feature branch does NOT already exist
+- `git fetch origin`
+- `git switch --track origin/feature/branch-name `
+
 ## Try it
 
 Open `index.html` in a browser on your computer. In Clash of Clans, open **Settings → More Settings → Data Export** and tap **Copy**. Paste the export into the dashboard and choose **Import village**. The page saves the latest import in the browser on that device.
@@ -56,9 +90,9 @@ The six overview tiles show Home Village building, trap, and hero timers, sorted
 
 Building targets are derived from [Goblins Farm building data](https://github.com/GoblinsFarm/clash-of-clans-data), game build **19.32.5**, read November 27, 2026. The data is available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); this app extracts building levels and Town Hall requirements from it. Credit: [Goblins Farm wiki](https://goblinsfarm.com/wiki/). It is unofficial and may become outdated. Special buildings and missing reference entries show no target. The list only covers exported buildings; it does not count unbuilt buildings, traps, or other categories toward completion. In-progress entries use the level stated in the export; re-import to confirm completion.
 
-The remaining-levels summary includes known building and hero gaps; it multiplies each building gap by its exported quantity (or one when no quantity is given). It includes work shown as in progress at export. Entries with missing targets, missing levels, invalid quantities, or levels above the reference target are counted separately and excluded from the total. The filter only shows entries with known levels remaining. Hero targets assume a Hero Hall upgraded to the maximum for the selected Town Hall, and do not check current eligibility.
+The remaining-levels summary includes known building and hero gaps; it multiplies each building gap by its exported quantity (or one when no quantity is given). It includes work shown as in progress at export. Entries with missing targets, missing levels, invalid quantities, or levels above the reference target are counted separately and excluded from the total. The filter only shows entries with known levels remaining. Hero targets use the exported Hero Hall level, independently of the selected Town Hall. Hero Hall caps come from the [community reference table](https://clash-of-clans.1337wiki.com/hero-hall/) and can change with game updates.
 
-The Recommended Upgrade Order section has separate builder, laboratory, and pet sections. Select a target Town Hall from 15 through 18 (the page starts at 18). Each section ranks known exported items by the sum of the times for all remaining levels, longest first. Ranking is per individual item; building quantities multiply the builder totals, not the per-item ranking. If time data is incomplete, the item appears after those with known times. Active upgrades use the estimated time remaining; their already-paid level cost is omitted. A completed timer remains an estimate until a fresh export confirms it.
+The Recommended Upgrade Order section has separate builder, laboratory, and pet sections. Select a target Town Hall from 15 through 18 (the page starts at 18). Laboratory and pet items are ranked by the sum of the times for all remaining levels, longest first. For builders, up to two heroes are prioritized based on the exported Hero Hall level, with other heroes hidden when two are already in progress; buildings follow. When fewer than two heroes are upgrading, a notice suggests the available hero with the longest remaining time when one is known. Heroes and buildings are each ranked longest first within their groups. Ranking is per individual item; building quantities multiply the builder totals, not the per-item ranking. If time data is incomplete, the item appears after those with known times. Active upgrades use the estimated time remaining; their already-paid level cost is omitted. A completed timer remains an estimate until a fresh export confirms it.
 
 Each recommendation section can be expanded separately and has its own Gold, Elixir, Dark Elixir, and work-time totals. Totals cover only known candidates from the export and may be incomplete when reference data or export categories are missing. Laboratory and pet totals cover only their respective queues; no resource total combines all three sections.
 
