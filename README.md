@@ -8,6 +8,35 @@ Open `index.html` in a browser on your computer. In Clash of Clans, open **Setti
 
 To use it on your phone, the phone needs access to these app files, for example via a website hosted on your local network or a web host. Opening the page on your computer does not automatically put it on your phone. Browser storage is separate per browser and device; clearing it can delete your saved village.
 
+## Git Steps
+1. Start from up-to-date main
+- `git switch main`
+- `git pull origin main`
+- `git switch -c feature/new-branch-name`
+
+2. Work, commit, push changes
+- `git add .`
+- `git commit -m "my message"`
+- `git push -u origin feature/new-branch-name`
+
+3. Finalize
+- Open GitHub and merge changes to main. Can delete feature branch once merged.
+- Go back to Step 1
+
+#### If switching between devices
+1. Push changes to feature branch
+- `git add .`
+- `git commit -m "my message"`
+- `git push -u origin feature/branch-name`
+
+2. On second device
+- If feature branch already exists on second device
+- `git switch feature/branch-name`
+- `git pull`
+- If feature branch does NOT already exist
+- `git fetch origin`
+- `git switch --track origin/feature/branch-name `
+
 ## How it works
 
 - `index.html` defines the page and loads the other files.
@@ -35,7 +64,7 @@ Each recommendation section can be expanded separately and has its own Gold, Eli
 
 The Pet House and Laboratory timelines start at the current time, wait for the respective exported active timer, and then project up to five distinct ranked items. Each item is upgraded through all remaining levels to the selected Town Hall target before starting the next; if an active item still has levels left, only its later levels are scheduled. The projection assumes immediate starts, sufficient resources, and that selected perks remain active, and does not check current eligibility. An expired exported timer is treated as complete for the projection but must be confirmed by a fresh export. Missing export categories, multiple active timers, or missing duration data prevent a reliable full timeline.
 
-The Builder timeline projects the next five assignments across six assumed builder slots. It uses active building, trap, and hero timers for initial availability, assigns the highest-ranked ready item to the next available slot, and treats each building copy separately. Each assignment covers all remaining levels for that item. Builder numbers are display slots; availability, immediate starts, sufficient resources, and uninterrupted work are assumptions. Unknown timers, missing categories, and incomplete duration data can prevent a full projection.
+The Builder timeline projects the next five assignments across six assumed builder slots. It uses active building, trap, and hero timers for initial availability, assigns the highest-ranked ready item to the next available slot, and treats each building copy separately. Active exported entries are excluded from builder recommendations until a fresh export confirms completion, but their remaining work is included in the totals. Another copy of an upgrading building can still be recommended. Each assignment covers all remaining levels for that item. Builder numbers are display slots; availability, immediate starts, sufficient resources, and uninterrupted work are assumptions. Unknown timers, missing categories, and incomplete duration data can prevent a full projection.
 
 Each timeline item shows the resource cost of its next single level, even though its projected duration covers all remaining levels. In-progress entries show the standard reference cost of the level already started; it may differ from the amount actually paid due to discounts or other game effects. Missing costs are labeled unavailable.
 
