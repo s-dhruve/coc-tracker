@@ -177,7 +177,7 @@ function renderBuilders(village) {
     tiles.appendChild(tile);
   }
   document.getElementById("builder-notice").textContent = builderUpgrades.length > 6
-    ? "More than six possible builder timers found; the overview shows the first six."
+    ? "More than six builder timers found."
     : "";
 }
 
@@ -275,14 +275,14 @@ function renderBuilderCandidates(village) {
   const recommendedHero = nextHeroes.find(candidate => candidate.work.timeKnown);
   heroNotice.hidden = false;
   if (!Array.isArray(village.heroes) || heroHall === null) {
-    heroNotice.textContent = "Hero recommendations unavailable: the export is missing a known Hero Hall level or hero data.";
+    heroNotice.textContent = "Hero recommendations unavailable: missing Hero Hall or hero data.";
   } else if (currentHeroCount >= 2) {
     heroNotice.hidden = true;
     heroNotice.textContent = "";
   } else if (recommendedHero) {
-    heroNotice.textContent = "Not upgrading 2 heroes, recommend upgrading " + recommendedHero.name + ". Hero Hall " + heroHall + "; ranked by remaining upgrade time.";
+    heroNotice.textContent = "Fewer than 2 heroes upgrading. Recommended: " + recommendedHero.name + ".";
   } else {
-    heroNotice.textContent = "Fewer than 2 heroes are upgrading. No additional known hero can be recommended at Hero Hall " + heroHall + "; check the export and reference data.";
+    heroNotice.textContent = "Fewer than 2 heroes upgrading. No further hero recommendation available.";
   }
   renderBuilderTimeline(village, [...heroes, ...buildings]);
   for (const candidate of [...nextHeroes, ...buildings]) addItem(list, candidate.name, candidateDetails(candidate, targetTownHall));
@@ -291,13 +291,10 @@ function renderBuilderCandidates(village) {
   document.getElementById("total-dark-elixir").textContent = totals["Dark Elixir"].toLocaleString();
   document.getElementById("total-builder-time").textContent = durationText(totalTime);
   document.getElementById("building-totals-note").textContent =
-    "Known work only, multiplied by quantity. Builder time is combined work across builders, not calendar time. " +
-    "Walls, traps, unbuilt buildings, unlisted heroes and the Town Hall are excluded. Hero targets use the exported Hero Hall level. Active upgrades use estimated remaining time and exclude their paid cost. " +
-    unknown + " entries have no usable target; " + incomplete + " candidates have incomplete cost or time data. " +
-    (Array.isArray(village.heroes) ? "" : "The heroes category is missing from the export. ") + "Totals may be incomplete.";
+    (unknown || incomplete || !Array.isArray(village.heroes)) ? "Totals may be incomplete." : "";
   document.getElementById("builder-candidates-message").textContent = candidates.length
-    ? "Prioritizes up to two heroes, ranked by total time; " + currentHeroCount + " hero " + (currentHeroCount === 1 ? "upgrade is" : "upgrades are") + " estimated in progress. Other hero recommendations are hidden while those slots are occupied. Buildings follow by total time. Eligibility is not checked; refresh the export to confirm finished timers."
-    : "No known building or hero candidates found for this target.";
+    ? ""
+    : "No known upgrades for this target.";
 }
 
 // Assign ranked work to the next free builder, respecting an item's active upgrade.
@@ -307,7 +304,7 @@ function renderBuilderTimeline(village, rankedCandidates) {
   timeline.replaceChildren();
   const categories = [["buildings", "Home building"], ["traps", "Home trap"], ["heroes", "Home hero"]];
   if (categories.some(([key]) => !Array.isArray(village[key]))) {
-    message.textContent = "The export is missing building, trap, or hero data; builder availability cannot be projected.";
+    message.textContent = "Missing builder data. Re-import your village.";
     return;
   }
   const now = Date.now();
@@ -317,7 +314,7 @@ function renderBuilderTimeline(village, rankedCandidates) {
       if (Number.isFinite(item.timer) && item.timer > 0) {
         const finish = (village.timestamp + item.timer) * 1000;
         if (!Number.isFinite(new Date(finish).getTime()) || (item.cnt !== undefined && item.cnt !== 1)) {
-          message.textContent = "An active builder timer or quantity is invalid; import a fresh export to project the timeline.";
+          message.textContent = "Invalid builder timer. Re-import your village.";
           return;
         }
         active.push({ item, category, finish });
@@ -325,15 +322,15 @@ function renderBuilderTimeline(village, rankedCandidates) {
     }
   }
   if (active.length > 6) {
-    message.textContent = "More than six builder timers were found; import a fresh export to confirm availability.";
+    message.textContent = "Too many builder timers. Re-import your village.";
     return;
   }
   active.sort((a, b) => a.finish - b.finish);
   const slots = Array.from({ length: 6 }, (_, index) => ({ number: index + 1, freeAt: active[index] ? Math.max(now, active[index].finish) : now,
     heroUntil: active[index]?.category === "Home hero" ? Math.max(now, active[index].finish) : now }));
-  let notice = "Prioritizes up to two simultaneous hero upgrades. Assumes six unlocked builders, immediate starts, sufficient resources, selected perks stay active, and uninterrupted upgrades to each target. Builder numbers are display slots.";
+  let notice = "";
   addItem(timeline, "Now", "Projection starts: " + new Date(now).toLocaleString());
-  if (active.some(entry => entry.finish <= now)) notice += " One or more exported timers have expired and need confirmation.";
+  if (active.some(entry => entry.finish <= now)) notice = "Timers expired. Re-import to confirm.";
 
   const pending = [];
   for (const candidate of rankedCandidates) {
@@ -355,18 +352,18 @@ function renderBuilderTimeline(village, rankedCandidates) {
     let index = pending.findIndex(item => item.readyAt <= slot.freeAt && (!item.candidate.isHero || activeHeroCount < 2));
     if (index < 0) {
       const nextEvents = [...pending.map(item => item.readyAt), ...slots.map(current => current.heroUntil)].filter(time => time > slot.freeAt);
-      if (!nextEvents.length) { notice += " No further upgrades can be scheduled with the current hero limit."; break; }
+      if (!nextEvents.length) { notice += " No further upgrades can be scheduled."; break; }
       slot.freeAt = Math.min(...nextEvents);
       continue;
     }
     const assignment = pending[index];
     if (!assignment.candidate.work.timeKnown) {
-      notice += " The timeline stops because a ranked item has missing upgrade time data.";
+      notice += " Timeline incomplete: missing upgrade time.";
       break;
     }
     const finish = slot.freeAt + assignment.seconds * 1000;
     if (!Number.isFinite(new Date(finish).getTime())) {
-      notice += " The timeline stops because an upgrade finish date is outside the supported range.";
+      notice += " Timeline incomplete: invalid finish date.";
       break;
     }
     const candidate = assignment.candidate;
@@ -378,7 +375,7 @@ function renderBuilderTimeline(village, rankedCandidates) {
     pending.splice(index, 1);
     displayed++;
   }
-  if (!displayed) notice += " No further known builder upgrades are available for this target.";
+  if (!displayed) notice += " No further known upgrades.";
   message.textContent = notice;
 }
 
@@ -421,14 +418,8 @@ function renderResearchCandidates(village) {
     document.getElementById(group.prefix + "-total-dark-elixir").textContent = totals["Dark Elixir"].toLocaleString();
     document.getElementById(group.prefix + "-total-time").textContent = durationText(totalTime);
     document.getElementById(group.prefix + "-totals-note").textContent =
-      "Known exported work only. Active upgrades use estimated remaining time and exclude their paid cost. " +
-      unknown + " entries have unknown data; " + incomplete + " candidates have incomplete cost or time data" +
-      (absent ? "; " + absent + " export categories are missing" : "") + ". Totals may be incomplete.";
-    const parts = [candidates.length ? "Ranked by total time to the selected target; active upgrades use estimated remaining time." : "No known candidates in the export for this target."];
-    if (unknown) parts.push(unknown + " " + (unknown === 1 ? "entry has" : "entries have") + " unknown reference data or level.");
-    if (absent) parts.push("Some export categories are missing.");
-    parts.push("Unlisted items are not included; current eligibility is not checked.");
-    document.getElementById(group.message).textContent = parts.join(" ");
+      (unknown || incomplete || absent) ? "Totals may be incomplete." : "";
+    document.getElementById(group.message).textContent = candidates.length ? "" : "No known upgrades for this target.";
   }
 }
 
@@ -440,24 +431,24 @@ function renderResearchTimeline(village, rankedCandidates, group) {
   const message = document.getElementById(group.prefix + "-timeline-message");
   timeline.replaceChildren();
   if (group.keys.some(key => !Array.isArray(village[key]))) {
-    message.textContent = "The export is missing " + itemLabel + " data, so a timeline cannot be calculated.";
+    message.textContent = "Missing " + itemLabel + " data. Re-import your village.";
     return;
   }
   const active = group.keys.flatMap(key => village[key].filter(item => Number.isFinite(item.timer) && item.timer > 0));
   if (active.length > 1) {
-    message.textContent = "Multiple " + itemLabel + " timers were found. Import a fresh export to confirm the current upgrade before projecting a timeline.";
+    message.textContent = "Multiple " + itemLabel + " timers found. Re-import your village.";
     return;
   }
   const now = Date.now();
   let nextStart = now;
-  let notice = "Times are estimates and assume immediate upgrades, enough resources, and selected perks stay active. Refresh the export after changes.";
+  let notice = "";
   addItem(timeline, "Now", "Projection starts: " + new Date(now).toLocaleString());
   if (active.length === 1) {
     const item = active[0];
     const finish = (village.timestamp + item.timer) * 1000;
     if (!Number.isFinite(finish) || !Number.isFinite(new Date(finish).getTime())) {
       timeline.replaceChildren();
-      message.textContent = "The active " + itemLabel + " timer is invalid. Import a fresh export to calculate a timeline.";
+      message.textContent = "Invalid " + itemLabel + " timer. Re-import your village.";
       return;
     }
     nextStart = Math.max(now, finish);
@@ -466,7 +457,7 @@ function renderResearchTimeline(village, rankedCandidates, group) {
     const name = buildingName(item, isPet ? "Pet" : "Research");
     const row = addItem(timeline, "In progress: " + name, status);
     addTimelineCost(row, name, item, item.lvl, true);
-    if (finish <= now) notice += " The last exported timer has expired and has not been confirmed.";
+    if (finish <= now) notice = "Timer expired. Re-import to confirm.";
   }
   let displayed = 0;
   for (const candidate of rankedCandidates) {
@@ -474,7 +465,7 @@ function renderResearchTimeline(village, rankedCandidates, group) {
     const startingLevel = candidate.item.lvl + (currentUpgrade ? 1 : 0);
     if (startingLevel >= candidate.target) continue;
     if (!candidate.work.timeKnown) {
-      notice += " The timeline stops because a ranked item has missing upgrade time data.";
+      notice += " Timeline incomplete: missing upgrade time.";
       break;
     }
     // Its in-progress level was already accounted for before the first future start.
@@ -482,7 +473,7 @@ function renderResearchTimeline(village, rankedCandidates, group) {
     const seconds = Math.max(0, candidate.work.seconds - activeRemaining);
     const finish = nextStart + seconds * 1000;
     if (!Number.isFinite(new Date(finish).getTime())) {
-      notice += " The timeline stops because an upgrade finish date is outside the supported range.";
+      notice += " Timeline incomplete: invalid finish date.";
       break;
     }
     const row = addItem(timeline, candidate.name + " · Level " + startingLevel + " → " + candidate.target,
@@ -491,7 +482,7 @@ function renderResearchTimeline(village, rankedCandidates, group) {
     nextStart = finish;
     if (++displayed === 5) break;
   }
-  if (!displayed) notice += " No further known " + itemLabel + " upgrades are available for this target.";
+  if (!displayed) notice += " No further known upgrades.";
   message.textContent = notice;
 }
 
@@ -596,14 +587,14 @@ function renderVillage() {
     addItem(heroList, data?.name || buildingName(hero, "Home hero"), levelText(hero) + progress + active);
   }
   document.getElementById("hero-progress-message").textContent = !Array.isArray(village.heroes)
-    ? "No heroes category was provided in the export."
-    : heroHall === null ? "Hero Hall level not found or unsupported; hero targets are unavailable."
-    : shownHeroes ? "Hero Hall " + heroHall + " · Showing " + shownHeroes + " hero entries." : "No hero entries to show with the current filter.";
+    ? "Hero data missing."
+    : heroHall === null ? "Hero Hall level unavailable."
+    : shownHeroes ? "Hero Hall " + heroHall : "No heroes match this filter.";
   document.getElementById("remaining-levels").textContent = townHall ? remainingLevels : "—";
   document.getElementById("unknown-entries").textContent = unknownEntries;
   document.getElementById("building-filter-message").textContent = needsUpgrades.checked
-    ? (shownEntries ? "Showing entries with known remaining levels. Other entries are hidden." : "No entries with known remaining levels to show.")
-    : "Showing all " + shownEntries + " building entries.";
+    ? (shownEntries ? "" : "No buildings match this filter.")
+    : "";
 
 }
 
