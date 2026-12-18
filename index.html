@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#202c3e">
+  <meta name="theme-color" content="#10141d">
   <title>Clash Progress Tracker</title>
   <link rel="stylesheet" href="styles.css">
   <script src="building-levels.js" defer></script>
@@ -37,8 +37,7 @@
     <div id="dashboard" hidden>
       <section class="card" aria-labelledby="overview-title">
         <h2 id="overview-title">Village overview</h2>
-        <p class="hint">Countdowns are estimates based on the export. Import again after starting upgrades or using boosts or magic items.</p>
-        <p class="hint">Builder numbers are assigned by time remaining, not by the game. Hero and trap upgrades can also use builders.</p>
+        <p class="hint">Estimated timers. Re-import after changes.</p>
         <div id="builder-tiles" class="builder-grid"></div>
         <p id="builder-notice" class="hint"></p>
         <div id="research-tiles" class="research-grid" aria-label="Laboratory and pet upgrades"></div>
@@ -55,7 +54,7 @@
         </select>
         <div class="perks" aria-labelledby="perks-title">
           <h3 id="perks-title">Active Perks</h3>
-          <p class="hint">Choose one discount per group. Tap a selected button again to turn it off.</p>
+          <p class="hint">Tap a selected perk to turn it off.</p>
           <div class="perk-group" role="group" aria-label="Builder Boost">
             <strong>Builder Boost</strong>
             <div class="perk-buttons">
@@ -72,10 +71,10 @@
               <button type="button" data-perk="research" data-discount="20" aria-pressed="false">20%</button>
             </div>
           </div>
-          <p class="hint">Discounts apply to future upgrades. Timers already in progress use the remaining time in your export.</p>
+          <p class="hint">Perks apply to future upgrades.</p>
           <p id="perks-status" class="hint" role="status"></p>
         </div>
-        <p class="hint">Builder recommendations prioritize up to two heroes, then buildings. Each group is ranked by total remaining time, longest first. Targets are planning goals and do not check current eligibility.</p>
+        <p class="hint">Targets may not be available yet.</p>
         <details class="recommendation-group">
           <summary>Builders</summary>
           <p id="hero-priority-notice" class="hero-notice" role="status" hidden></p>
@@ -88,7 +87,6 @@
           <p id="building-totals-note" class="hint"></p>
           <div class="timeline-section" aria-labelledby="builder-timeline-title">
             <h3 id="builder-timeline-title">Builder upgrade timeline</h3>
-            <p class="hint">A projection of the next five assignments across six builders, prioritizing up to two heroes at a time. Each assignment covers all remaining levels for that item.</p>
             <p id="builder-timeline-message" class="hint" role="status"></p>
             <ol id="builder-timeline" class="timeline"></ol>
           </div>
@@ -106,7 +104,6 @@
           <p id="lab-totals-note" class="hint"></p>
           <div class="timeline-section" aria-labelledby="lab-timeline-title">
             <h3 id="lab-timeline-title">Laboratory upgrade timeline</h3>
-            <p class="hint">A projection for the next five ranked items, based on your selected Town Hall. Each item is upgraded to its target before the next begins.</p>
             <p id="lab-timeline-message" class="hint" role="status"></p>
             <ol id="lab-timeline" class="timeline"></ol>
           </div>
@@ -124,7 +121,6 @@
           <p id="pet-totals-note" class="hint"></p>
           <div class="timeline-section" aria-labelledby="pet-timeline-title">
             <h3 id="pet-timeline-title">Pet upgrade timeline</h3>
-            <p class="hint">A projection for the next five ranked pets, based on your selected Town Hall. Each pet is upgraded to its target before the next begins.</p>
             <p id="pet-timeline-message" class="hint" role="status"></p>
             <ol id="pet-timeline" class="timeline"></ol>
           </div>
@@ -136,7 +132,7 @@
       <section class="card" aria-labelledby="buildings-title">
         <h2 id="buildings-title">Building and hero progress</h2>
         <p id="town-hall-status"></p>
-        <p class="hint">Building targets use your current Town Hall; hero targets use your exported Hero Hall level. Entries may represent multiple buildings. Missing or special entries are not counted; upgrades in progress use the exported level.</p>
+        <p class="hint">Targets use your current Town Hall and exported Hero Hall.</p>
         <div class="stats progress-stats">
           <div><strong id="remaining-levels">—</strong><span>Remaining building and hero levels</span></div>
           <div><strong id="unknown-entries">—</strong><span>Entries not calculated</span></div>
