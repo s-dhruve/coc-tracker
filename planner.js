@@ -48,7 +48,12 @@ function makePlan(village, target, hall) {
   }
   const countOwned = id => entries.filter(item => item.data === id).reduce((n, item) => n + (item.cnt ?? 1), 0);
   const gearTower = countOwned(1000079);
-  const consumed = {Cannon: 2 * countOwned(1000085) + gearTower, "Archer Tower": 2 * countOwned(1000084) + gearTower, "Eagle Artillery": hall >= 17 ? 1 : 0};
+  const consumed = {
+    Cannon: 2 * countOwned(1000085) + gearTower,
+    "Archer Tower": 2 * countOwned(1000084) + gearTower,
+    "Wizard Tower": 2 * countOwned(1000102),
+    "Eagle Artillery": hall >= 17 ? 1 : 0
+  };
   for (const ref of catalog) {
     const group = groups[ref.category];
     const levels = ref.name === "Town Hall" ? ref.levels.slice(0, target) : ref.levels.filter(row => row[0] <= target);
