@@ -6,10 +6,8 @@
   <meta name="theme-color" content="#10141d">
   <title>Clash Progress Tracker</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="building-levels.js" defer></script>
-  <script src="research-levels.js" defer></script>
-  <script src="upgrade-data.js" defer></script>
-  <script src="hero-data.js" defer></script>
+  <script src="planner-data.js" defer></script>
+  <script src="planner.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -43,107 +41,16 @@
         <div id="research-tiles" class="research-grid" aria-label="Laboratory and pet upgrades"></div>
       </section>
 
-      <section class="card" aria-labelledby="upgrades-title">
-        <h2 id="upgrades-title">Recommended Upgrade Order</h2>
-        <label for="recommendation-town-hall">Target Town Hall</label>
-        <select id="recommendation-town-hall">
-          <option value="15">Town Hall 15</option>
-          <option value="16">Town Hall 16</option>
-          <option value="17">Town Hall 17</option>
-          <option value="18" selected>Town Hall 18</option>
-        </select>
-        <div class="perks" aria-labelledby="perks-title">
-          <h3 id="perks-title">Active Perks</h3>
-          <p class="hint">Tap a selected perk to turn it off.</p>
-          <div class="perk-group" role="group" aria-label="Builder Boost">
-            <strong>Builder Boost</strong>
-            <div class="perk-buttons">
-              <button type="button" data-perk="builder" data-discount="10" aria-pressed="false">10%</button>
-              <button type="button" data-perk="builder" data-discount="15" aria-pressed="false">15%</button>
-              <button type="button" data-perk="builder" data-discount="20" aria-pressed="false">20%</button>
-            </div>
+      <section class="card">
+        <nav aria-label="Upgrade planner"><a href="#left-to-max">Left to Max</a><a href="#rush-fixer">Rush Fixer</a></nav>
+        <h2 id="plan-title"></h2>
+        <div class="perks"><strong>Active Perks Boost</strong>
+          <div class="perk-buttons" aria-label="Upgrade discount">
+            <button data-boost="0">Off</button><button data-boost="10">10%</button>
+            <button data-boost="15">15%</button><button data-boost="20">20%</button>
           </div>
-          <div class="perk-group" role="group" aria-label="Lab and Pet Boost">
-            <strong>Lab + Pet Boost</strong>
-            <div class="perk-buttons">
-              <button type="button" data-perk="research" data-discount="10" aria-pressed="false">10%</button>
-              <button type="button" data-perk="research" data-discount="15" aria-pressed="false">15%</button>
-              <button type="button" data-perk="research" data-discount="20" aria-pressed="false">20%</button>
-            </div>
-          </div>
-          <p class="hint">Perks apply to future upgrades.</p>
-          <p id="perks-status" class="hint" role="status"></p>
         </div>
-        <p class="hint">Targets may not be available yet.</p>
-        <details class="recommendation-group">
-          <summary>Builders</summary>
-          <p id="hero-priority-notice" class="hero-notice" role="status" hidden></p>
-          <div class="totals-grid" aria-label="Remaining building costs and time">
-            <div class="builder-tile resource-gold"><strong>Gold</strong><span id="total-gold">—</span></div>
-            <div class="builder-tile resource-elixir"><strong>Elixir</strong><span id="total-elixir">—</span></div>
-            <div class="builder-tile resource-dark"><strong>Dark Elixir</strong><span id="total-dark-elixir">—</span></div>
-            <div class="builder-tile"><strong>Builder time</strong><span id="total-builder-time">—</span></div>
-          </div>
-          <p id="building-totals-note" class="hint"></p>
-          <div class="timeline-section" aria-labelledby="builder-timeline-title">
-            <h3 id="builder-timeline-title">Builder upgrade timeline</h3>
-            <p id="builder-timeline-message" class="hint" role="status"></p>
-            <ol id="builder-timeline" class="timeline"></ol>
-          </div>
-          <p id="builder-candidates-message" class="hint"></p>
-          <ul id="builder-candidates" class="item-list"></ul>
-        </details>
-        <details class="recommendation-group">
-          <summary>Laboratory</summary>
-          <div class="totals-grid" aria-label="Remaining laboratory costs and time">
-            <div class="builder-tile resource-gold"><strong>Gold</strong><span id="lab-total-gold">—</span></div>
-            <div class="builder-tile resource-elixir"><strong>Elixir</strong><span id="lab-total-elixir">—</span></div>
-            <div class="builder-tile resource-dark"><strong>Dark Elixir</strong><span id="lab-total-dark-elixir">—</span></div>
-            <div class="builder-tile"><strong>Research time</strong><span id="lab-total-time">—</span></div>
-          </div>
-          <p id="lab-totals-note" class="hint"></p>
-          <div class="timeline-section" aria-labelledby="lab-timeline-title">
-            <h3 id="lab-timeline-title">Laboratory upgrade timeline</h3>
-            <p id="lab-timeline-message" class="hint" role="status"></p>
-            <ol id="lab-timeline" class="timeline"></ol>
-          </div>
-          <p id="lab-candidates-message" class="hint"></p>
-          <ul id="lab-candidates" class="item-list"></ul>
-        </details>
-        <details class="recommendation-group">
-          <summary>Pet House</summary>
-          <div class="totals-grid" aria-label="Remaining pet costs and time">
-            <div class="builder-tile resource-gold"><strong>Gold</strong><span id="pet-total-gold">—</span></div>
-            <div class="builder-tile resource-elixir"><strong>Elixir</strong><span id="pet-total-elixir">—</span></div>
-            <div class="builder-tile resource-dark"><strong>Dark Elixir</strong><span id="pet-total-dark-elixir">—</span></div>
-            <div class="builder-tile"><strong>Pet upgrade time</strong><span id="pet-total-time">—</span></div>
-          </div>
-          <p id="pet-totals-note" class="hint"></p>
-          <div class="timeline-section" aria-labelledby="pet-timeline-title">
-            <h3 id="pet-timeline-title">Pet upgrade timeline</h3>
-            <p id="pet-timeline-message" class="hint" role="status"></p>
-            <ol id="pet-timeline" class="timeline"></ol>
-          </div>
-          <p id="pet-candidates-message" class="hint"></p>
-          <ul id="pet-candidates" class="item-list"></ul>
-        </details>
-      </section>
-
-      <section class="card" aria-labelledby="buildings-title">
-        <h2 id="buildings-title">Building and hero progress</h2>
-        <p id="town-hall-status"></p>
-        <p class="hint">Targets use your current Town Hall and exported Hero Hall.</p>
-        <div class="stats progress-stats">
-          <div><strong id="remaining-levels">—</strong><span>Remaining building and hero levels</span></div>
-          <div><strong id="unknown-entries">—</strong><span>Entries not calculated</span></div>
-        </div>
-        <label class="filter-label"><input type="checkbox" id="needs-upgrades"> Show only buildings and heroes needing upgrades</label>
-        <p id="building-filter-message" class="hint" aria-live="polite"></p>
-        <h3>Buildings</h3>
-        <ul id="building-list" class="item-list"></ul>
-        <h3>Heroes</h3>
-        <p id="hero-progress-message" class="hint"></p>
-        <ul id="hero-list" class="item-list"></ul>
+        <div id="plan"></div>
       </section>
     </div>
   </main>

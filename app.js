@@ -5,12 +5,8 @@ const form = document.getElementById("import-form");
 const input = document.getElementById("village-data");
 const message = document.getElementById("message");
 const dashboard = document.getElementById("dashboard");
-const buildingList = document.getElementById("building-list");
-const needsUpgrades = document.getElementById("needs-upgrades");
 const importDetails = document.getElementById("import-details");
-const recommendationTownHall = document.getElementById("recommendation-town-hall");
 let currentVillage = null;
-const perks = { builder: 0, research: 0 };
 
 // The selected discount applies independently to each future upgrade level.
 function discounted(value, percent) {
@@ -46,7 +42,7 @@ const names = {
 const categories = [
   ["buildings", "Home building"], ["traps", "Home trap"],
   ["heroes", "Home hero"], ["units", "Home troop"],
-  ["spells", "Spell"], ["pets", "Pet"], ["siege_machines", "Siege machine"]
+  ["spells", "Spell"], ["pets", "Pet"], ["siege_machines", "Siege machine"], ["guardians", "Guardian"], ["squads", "Squad"]
 ];
 
 function validateVillage(village) {
@@ -65,19 +61,7 @@ function validateVillage(village) {
 }
 
 function buildingName(item, category) {
-  return names[item.data] || researchLevelRequirements[item.data]?.name || category + " #" + (item.data ?? "unknown");
-}
-
-function levelText(item) {
-  return Number.isFinite(item.lvl) ? "Level " + item.lvl : "Level not provided";
-}
-
-// Find the highest building level whose Town Hall requirement is met.
-function targetLevel(name, townHall) {
-  const levels = buildingLevelRequirements[name];
-  if (!levels || !townHall) return null;
-  const available = levels.filter(([level, requiredHall]) => requiredHall <= townHall);
-  return available.length ? Math.max(...available.map(([level]) => level)) : null;
+  return names[item.data] || catalog.find(entry => entry.id === item.data)?.name || category + " #" + (item.data ?? "unknown");
 }
 
 // Maximum levels by Hero Hall, in the order King, Queen, Prince, Warden, Champion, Duke.
@@ -104,41 +88,6 @@ function heroTargetLevel(id, heroHall) {
   return Number.isInteger(cap) && cap > 0 ? cap : null;
 }
 
-function addItem(list, title, details) {
-  const item = document.createElement("li");
-  const heading = document.createElement("strong");
-  const description = document.createElement("small");
-  heading.textContent = title;
-  description.textContent = details;
-  item.append(heading, description);
-  list.appendChild(item);
-  return item;
-}
-
-// Show the standard cost of the next single level, not all remaining levels.
-function addTimelineCost(element, name, item, startingLevel, inProgress = false, perk = 0) {
-  const detail = document.createElement("small");
-  if (!Number.isInteger(startingLevel) || startingLevel < 0) {
-    detail.textContent = "Next-level cost unavailable";
-    element.appendChild(detail);
-    return;
-  }
-  const rows = heroData[item.data]?.levels || upgradeData[name] || {};
-  const cost = rows[startingLevel + 1]?.cost;
-  if (!cost || !Number.isFinite(cost.amount) || typeof cost.resource !== "string") {
-    detail.textContent = "Level " + startingLevel + " → " + (startingLevel + 1) + ": cost unavailable" +
-      (inProgress ? " · Already started" : "");
-  } else {
-    detail.appendChild(document.createTextNode("Level " + startingLevel + " → " + (startingLevel + 1) + ": "));
-    const amount = document.createElement("span");
-    amount.className = ({ Gold: "cost-gold", Elixir: "cost-elixir", "Dark Elixir": "cost-dark" })[cost.resource] || "";
-    amount.textContent = (inProgress ? cost.amount : discounted(cost.amount, perk)).toLocaleString() + " " + cost.resource;
-    detail.appendChild(amount);
-    detail.appendChild(document.createTextNode(inProgress ? " · Standard cost; already started" : perk ? " · " + perk + "% perk applied" : " · Standard cost"));
-  }
-  element.appendChild(detail);
-}
-
 function formatRemaining(seconds) {
   if (seconds <= 0) return "Estimated complete — refresh export to confirm";
   const days = Math.floor(seconds / 86400);
@@ -150,7 +99,7 @@ function formatRemaining(seconds) {
 // Builder numbers are display slots, not identities supplied by the game.
 function renderBuilders(village) {
   const builderUpgrades = [];
-  for (const [key, category] of [["buildings", "Home building"], ["traps", "Home trap"], ["heroes", "Home hero"]]) {
+  for (const [key, category] of [["buildings", "Home building"], ["traps", "Home trap"], ["heroes", "Home hero"], ["guardians", "Guardian"]]) {
     for (const item of village[key] || []) {
       if (Number.isFinite(item.timer) && item.timer > 0) builderUpgrades.push({ item, category });
     }
@@ -181,315 +130,9 @@ function renderBuilders(village) {
     : "";
 }
 
-// Add up each remaining level. Active upgrades have already been paid for.
-function remainingWork(name, item, target, timestamp, perk = 0) {
-  const rows = heroData[item.data]?.levels || upgradeData[name] || {};
-  const costs = { Gold: 0, Elixir: 0, "Dark Elixir": 0 };
-  let seconds = 0;
-  let timeKnown = true;
-  let costKnown = true;
-  const active = Number.isFinite(item.timer) && item.timer > 0;
-  for (let level = item.lvl + 1; level <= target; level++) {
-    const row = rows[level];
-    const underway = active && level === item.lvl + 1;
-    if (underway) {
-      seconds += Math.max(0, timestamp + item.timer - Date.now() / 1000);
-    } else {
-      if (Number.isFinite(row?.time) && row.time >= 0) seconds += discounted(row.time, perk);
-      else timeKnown = false;
-      if (row?.cost && Object.hasOwn(costs, row.cost.resource) && Number.isFinite(row.cost.amount)) {
-        costs[row.cost.resource] += discounted(row.cost.amount, perk);
-      } else costKnown = false;
-    }
-  }
-  return { seconds, costs, timeKnown, costKnown, active };
-}
-
-function durationText(seconds) {
-  const minutes = Math.ceil(seconds / 60);
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  const rest = minutes % 60;
-  return ((days ? days + "d " : "") + (hours ? hours + "h " : "") + (rest || (!days && !hours) ? rest + "m" : "")).trim();
-}
-
-function sortCandidates(items) {
-  items.sort((a, b) => Number(b.work.timeKnown) - Number(a.work.timeKnown) ||
-    b.work.seconds - a.work.seconds || a.name.localeCompare(b.name));
-}
-
-function candidateDetails(candidate, targetTownHall) {
-  const work = candidate.work;
-  const time = work.timeKnown ? durationText(work.seconds) : "Time unavailable";
-  const targetLabel = candidate.isHero ? "Hero Hall " + candidate.heroHall : "TH" + targetTownHall;
-  return "Level " + candidate.item.lvl + " / " + candidate.target + " at " + targetLabel +
-    " · " + time + " to max per item" + (candidate.quantity > 1 ? " · Quantity: " + candidate.quantity : "") +
-    (work.active ? " · Upgrade in progress at export" : "");
-}
-
-function renderBuilderCandidates(village) {
-  const list = document.getElementById("builder-candidates");
-  const targetTownHall = Number(recommendationTownHall.value);
-  const heroHall = currentHeroHall(village);
-  const totals = { Gold: 0, Elixir: 0, "Dark Elixir": 0 };
-  let totalTime = 0;
-  let unknown = 0;
-  let incomplete = 0;
-  const candidates = [];
-  list.replaceChildren();
-  for (const building of village.buildings) {
-    // Walls do not use a builder; the Town Hall itself is outside this view.
-    if (building.data === 1000010 || building.data === 1000001) continue;
-    const name = buildingName(building, "Home building");
-    const target = targetLevel(name, targetTownHall);
-    const quantity = building.cnt === undefined ? 1 : building.cnt;
-    if (!Number.isInteger(building.lvl) || building.lvl < 0 || !Number.isInteger(quantity) || quantity < 1 || target === null) { unknown++; continue; }
-    if (quantity > 1 && Number.isFinite(building.timer) && building.timer > 0) { unknown++; continue; }
-    if (building.lvl >= target) continue;
-    const work = remainingWork(name, building, target, village.timestamp, perks.builder);
-    if (!work.costKnown || !work.timeKnown) incomplete++;
-    totalTime += work.seconds * quantity;
-    for (const resource of Object.keys(totals)) totals[resource] += work.costs[resource] * quantity;
-    candidates.push({ name, item: building, target, quantity, work, isHero: false });
-  }
-  for (const hero of village.heroes || []) {
-    const data = heroData[hero.data];
-    if (!data || !Number.isInteger(hero.lvl) || hero.lvl < 0) { unknown++; continue; }
-    const target = heroTargetLevel(hero.data, heroHall);
-    if (target === null) { unknown++; continue; }
-    if (hero.lvl >= target) continue;
-    const work = remainingWork(data.name, hero, target, village.timestamp, perks.builder);
-    if (!work.costKnown || !work.timeKnown) incomplete++;
-    totalTime += work.seconds;
-    for (const resource of Object.keys(totals)) totals[resource] += work.costs[resource];
-    candidates.push({ name: data.name, item: hero, target, quantity: 1, work, isHero: true, heroHall });
-  }
-  sortCandidates(candidates);
-  const heroes = candidates.filter(candidate => candidate.isHero);
-  const buildings = candidates.filter(candidate => !candidate.isHero);
-  const currentHeroCount = (village.heroes || []).filter(hero => Number.isFinite(hero.timer) && hero.timer > 0 &&
-    village.timestamp + hero.timer > Date.now() / 1000).length;
-  const availableHeroSlots = Math.max(0, 2 - currentHeroCount);
-  const nextHeroes = heroes.filter(candidate => !candidate.work.active).slice(0, availableHeroSlots);
-  const heroNotice = document.getElementById("hero-priority-notice");
-  const recommendedHero = nextHeroes.find(candidate => candidate.work.timeKnown);
-  heroNotice.hidden = false;
-  if (!Array.isArray(village.heroes) || heroHall === null) {
-    heroNotice.textContent = "Hero recommendations unavailable: missing Hero Hall or hero data.";
-  } else if (currentHeroCount >= 2) {
-    heroNotice.hidden = true;
-    heroNotice.textContent = "";
-  } else if (recommendedHero) {
-    heroNotice.textContent = "Fewer than 2 heroes upgrading. Recommended: " + recommendedHero.name + ".";
-  } else {
-    heroNotice.textContent = "Fewer than 2 heroes upgrading. No further hero recommendation available.";
-  }
-  renderBuilderTimeline(village, [...heroes, ...buildings]);
-  for (const candidate of [...nextHeroes, ...buildings]) addItem(list, candidate.name, candidateDetails(candidate, targetTownHall));
-  document.getElementById("total-gold").textContent = totals.Gold.toLocaleString();
-  document.getElementById("total-elixir").textContent = totals.Elixir.toLocaleString();
-  document.getElementById("total-dark-elixir").textContent = totals["Dark Elixir"].toLocaleString();
-  document.getElementById("total-builder-time").textContent = durationText(totalTime);
-  document.getElementById("building-totals-note").textContent =
-    (unknown || incomplete || !Array.isArray(village.heroes)) ? "Totals may be incomplete." : "";
-  document.getElementById("builder-candidates-message").textContent = candidates.length
-    ? ""
-    : "No known upgrades for this target.";
-}
-
-// Assign ranked work to the next free builder, respecting an item's active upgrade.
-function renderBuilderTimeline(village, rankedCandidates) {
-  const timeline = document.getElementById("builder-timeline");
-  const message = document.getElementById("builder-timeline-message");
-  timeline.replaceChildren();
-  const categories = [["buildings", "Home building"], ["traps", "Home trap"], ["heroes", "Home hero"]];
-  if (categories.some(([key]) => !Array.isArray(village[key]))) {
-    message.textContent = "Missing builder data. Re-import your village.";
-    return;
-  }
-  const now = Date.now();
-  const active = [];
-  for (const [key, category] of categories) {
-    for (const item of village[key]) {
-      if (Number.isFinite(item.timer) && item.timer > 0) {
-        const finish = (village.timestamp + item.timer) * 1000;
-        if (!Number.isFinite(new Date(finish).getTime()) || (item.cnt !== undefined && item.cnt !== 1)) {
-          message.textContent = "Invalid builder timer. Re-import your village.";
-          return;
-        }
-        active.push({ item, category, finish });
-      }
-    }
-  }
-  if (active.length > 6) {
-    message.textContent = "Too many builder timers. Re-import your village.";
-    return;
-  }
-  active.sort((a, b) => a.finish - b.finish);
-  const slots = Array.from({ length: 6 }, (_, index) => ({ number: index + 1, freeAt: active[index] ? Math.max(now, active[index].finish) : now,
-    heroUntil: active[index]?.category === "Home hero" ? Math.max(now, active[index].finish) : now }));
-  let notice = "";
-  addItem(timeline, "Now", "Projection starts: " + new Date(now).toLocaleString());
-  if (active.some(entry => entry.finish <= now)) notice = "Timers expired. Re-import to confirm.";
-
-  const pending = [];
-  for (const candidate of rankedCandidates) {
-    const entry = active.find(current => current.item === candidate.item);
-    const startingLevel = candidate.item.lvl + (entry ? 1 : 0);
-    if (startingLevel >= candidate.target) continue;
-    const activeRemaining = entry ? Math.max(0, (entry.finish - now) / 1000) : 0;
-    const seconds = Math.max(0, candidate.work.seconds - activeRemaining);
-    // At most five copies can appear in a five-assignment timeline.
-    for (let copy = 0; copy < Math.min(candidate.quantity, 5); copy++) {
-      pending.push({ candidate, startingLevel, seconds, readyAt: entry ? Math.max(now, entry.finish) : now });
-    }
-  }
-  let displayed = 0;
-  while (pending.length && displayed < 5) {
-    slots.sort((a, b) => a.freeAt - b.freeAt || a.number - b.number);
-    const slot = slots[0];
-    const activeHeroCount = slots.filter(current => current.heroUntil > slot.freeAt).length;
-    let index = pending.findIndex(item => item.readyAt <= slot.freeAt && (!item.candidate.isHero || activeHeroCount < 2));
-    if (index < 0) {
-      const nextEvents = [...pending.map(item => item.readyAt), ...slots.map(current => current.heroUntil)].filter(time => time > slot.freeAt);
-      if (!nextEvents.length) { notice += " No further upgrades can be scheduled."; break; }
-      slot.freeAt = Math.min(...nextEvents);
-      continue;
-    }
-    const assignment = pending[index];
-    if (!assignment.candidate.work.timeKnown) {
-      notice += " Timeline incomplete: missing upgrade time.";
-      break;
-    }
-    const finish = slot.freeAt + assignment.seconds * 1000;
-    if (!Number.isFinite(new Date(finish).getTime())) {
-      notice += " Timeline incomplete: invalid finish date.";
-      break;
-    }
-    const candidate = assignment.candidate;
-    const row = addItem(timeline, "Builder " + slot.number + " · " + candidate.name + " · Level " + assignment.startingLevel + " → " + candidate.target,
-      "Starts: " + new Date(slot.freeAt).toLocaleString() + " · Estimated finish: " + new Date(finish).toLocaleString());
-    addTimelineCost(row, candidate.name, candidate.item, assignment.startingLevel, false, perks.builder);
-    slot.freeAt = finish;
-    slot.heroUntil = candidate.isHero ? finish : 0;
-    pending.splice(index, 1);
-    displayed++;
-  }
-  if (!displayed) notice += " No further known upgrades.";
-  message.textContent = notice;
-}
-
-function renderResearchCandidates(village) {
-  const targetTownHall = Number(recommendationTownHall.value);
-  const groups = [
-    { prefix: "lab", list: "lab-candidates", message: "lab-candidates-message", keys: ["units", "spells", "siege_machines"] },
-    { prefix: "pet", list: "pet-candidates", message: "pet-candidates-message", keys: ["pets"] }
-  ];
-  for (const group of groups) {
-    const list = document.getElementById(group.list);
-    list.replaceChildren();
-    let unknown = 0;
-    let absent = 0;
-    const candidates = [];
-    const totals = { Gold: 0, Elixir: 0, "Dark Elixir": 0 };
-    let totalTime = 0;
-    let incomplete = 0;
-    for (const key of group.keys) {
-      if (!Array.isArray(village[key])) { absent++; continue; }
-      for (const item of village[key]) {
-        const data = researchLevelRequirements[item.data];
-        if (!data || !Number.isInteger(item.lvl) || item.lvl < 0) { unknown++; continue; }
-        const allowed = data.levels.filter(([level, hall]) => hall <= targetTownHall);
-        if (!allowed.length) continue;
-        const target = Math.max(...allowed.map(([level]) => level));
-        if (item.lvl >= target) continue;
-        const work = remainingWork(data.name, item, target, village.timestamp, perks.research);
-        if (!work.timeKnown || !work.costKnown) incomplete++;
-        totalTime += work.seconds;
-        for (const resource of Object.keys(totals)) totals[resource] += work.costs[resource];
-        candidates.push({ name: data.name, item, target, quantity: 1, work });
-      }
-    }
-    sortCandidates(candidates);
-    renderResearchTimeline(village, candidates, group);
-    for (const candidate of candidates) addItem(list, candidate.name, candidateDetails(candidate, targetTownHall));
-    document.getElementById(group.prefix + "-total-gold").textContent = totals.Gold.toLocaleString();
-    document.getElementById(group.prefix + "-total-elixir").textContent = totals.Elixir.toLocaleString();
-    document.getElementById(group.prefix + "-total-dark-elixir").textContent = totals["Dark Elixir"].toLocaleString();
-    document.getElementById(group.prefix + "-total-time").textContent = durationText(totalTime);
-    document.getElementById(group.prefix + "-totals-note").textContent =
-      (unknown || incomplete || absent) ? "Totals may be incomplete." : "";
-    document.getElementById(group.message).textContent = candidates.length ? "" : "No known upgrades for this target.";
-  }
-}
-
-// Project the next five ranked items, finishing each one's remaining levels in turn.
-function renderResearchTimeline(village, rankedCandidates, group) {
-  const isPet = group.prefix === "pet";
-  const itemLabel = isPet ? "pet" : "laboratory";
-  const timeline = document.getElementById(group.prefix + "-timeline");
-  const message = document.getElementById(group.prefix + "-timeline-message");
-  timeline.replaceChildren();
-  if (group.keys.some(key => !Array.isArray(village[key]))) {
-    message.textContent = "Missing " + itemLabel + " data. Re-import your village.";
-    return;
-  }
-  const active = group.keys.flatMap(key => village[key].filter(item => Number.isFinite(item.timer) && item.timer > 0));
-  if (active.length > 1) {
-    message.textContent = "Multiple " + itemLabel + " timers found. Re-import your village.";
-    return;
-  }
-  const now = Date.now();
-  let nextStart = now;
-  let notice = "";
-  addItem(timeline, "Now", "Projection starts: " + new Date(now).toLocaleString());
-  if (active.length === 1) {
-    const item = active[0];
-    const finish = (village.timestamp + item.timer) * 1000;
-    if (!Number.isFinite(finish) || !Number.isFinite(new Date(finish).getTime())) {
-      timeline.replaceChildren();
-      message.textContent = "Invalid " + itemLabel + " timer. Re-import your village.";
-      return;
-    }
-    nextStart = Math.max(now, finish);
-    const status = finish > now ? "Estimated completion: " + new Date(finish).toLocaleString()
-      : "Estimated complete — refresh the export to confirm; assuming it is complete for this projection.";
-    const name = buildingName(item, isPet ? "Pet" : "Research");
-    const row = addItem(timeline, "In progress: " + name, status);
-    addTimelineCost(row, name, item, item.lvl, true);
-    if (finish <= now) notice = "Timer expired. Re-import to confirm.";
-  }
-  let displayed = 0;
-  for (const candidate of rankedCandidates) {
-    const currentUpgrade = active.length === 1 && candidate.item === active[0];
-    const startingLevel = candidate.item.lvl + (currentUpgrade ? 1 : 0);
-    if (startingLevel >= candidate.target) continue;
-    if (!candidate.work.timeKnown) {
-      notice += " Timeline incomplete: missing upgrade time.";
-      break;
-    }
-    // Its in-progress level was already accounted for before the first future start.
-    const activeRemaining = currentUpgrade ? Math.max(0, village.timestamp + candidate.item.timer - now / 1000) : 0;
-    const seconds = Math.max(0, candidate.work.seconds - activeRemaining);
-    const finish = nextStart + seconds * 1000;
-    if (!Number.isFinite(new Date(finish).getTime())) {
-      notice += " Timeline incomplete: invalid finish date.";
-      break;
-    }
-    const row = addItem(timeline, candidate.name + " · Level " + startingLevel + " → " + candidate.target,
-      "Starts: " + new Date(nextStart).toLocaleString() + " · Estimated finish: " + new Date(finish).toLocaleString());
-    addTimelineCost(row, candidate.name, candidate.item, startingLevel, false, perks.research);
-    nextStart = finish;
-    if (++displayed === 5) break;
-  }
-  if (!displayed) notice += " No further known upgrades.";
-  message.textContent = notice;
-}
-
-// Research and pets have their own upgrade queues, separate from builders.
 function renderResearch(village) {
   const groups = [
-    ["Laboratory", [["units", "Home troop"], ["spells", "Spell"], ["siege_machines", "Siege machine"]]],
+    ["Laboratory", [["units", "Home troop"], ["spells", "Spell"], ["siege_machines", "Siege machine"], ["squads", "Squad"]]],
     ["Pet House", [["pets", "Pet"]]]
   ];
   const tiles = document.getElementById("research-tiles");
@@ -531,71 +174,7 @@ function renderVillage() {
     "Exported: " + new Date(village.timestamp * 1000).toLocaleString();
   renderBuilders(village);
   renderResearch(village);
-  renderBuilderCandidates(village);
-  renderResearchCandidates(village);
-  const hall = village.buildings.find(item => item.data === 1000001 && Number.isInteger(item.lvl));
-  const townHall = hall?.lvl;
-  const heroHall = currentHeroHall(village);
-  document.getElementById("town-hall-status").textContent = townHall
-    ? "Current Town Hall: level " + townHall + " · Reference data: game build 19.32.5"
-    : "Town Hall level not found in this export; targets are unavailable.";
-  buildingList.replaceChildren();
-  let remainingLevels = 0;
-  let unknownEntries = 0;
-  let shownEntries = 0;
-  for (const building of village.buildings) {
-    const quantity = Number.isFinite(building.cnt) ? " · Quantity: " + building.cnt : "";
-    const active = Number.isFinite(building.timer) && building.timer > 0 ? " · Upgrade at export" : "";
-    const name = buildingName(building, "Home building");
-    const target = targetLevel(name, townHall);
-    const hasLevel = Number.isInteger(building.lvl) && building.lvl >= 0;
-    const quantityKnown = building.cnt === undefined || (Number.isInteger(building.cnt) && building.cnt > 0);
-    const comparable = target !== null && hasLevel && quantityKnown && building.lvl <= target;
-    const remaining = comparable ? target - building.lvl : null;
-    if (comparable) remainingLevels += remaining * (building.cnt ?? 1);
-    else unknownEntries++;
-    if (needsUpgrades.checked && !(remaining > 0)) continue;
-    shownEntries++;
-    let progress = " · Target unavailable";
-    if (target !== null && Number.isFinite(building.lvl)) {
-      const remaining = target - building.lvl;
-      progress = " / " + target + (remaining === 0 ? " · At Town Hall maximum" :
-        remaining > 0 ? " · " + remaining + " level" + (remaining === 1 ? "" : "s") + " to go per building" :
-        " · Above reference target; check game data");
-    }
-    addItem(buildingList, name, levelText(building) + progress + quantity + active);
-  }
-  const heroList = document.getElementById("hero-list");
-  heroList.replaceChildren();
-  let shownHeroes = 0;
-  for (const hero of village.heroes || []) {
-    const data = heroData[hero.data];
-    const target = heroTargetLevel(hero.data, heroHall);
-    const comparable = target !== null && Number.isInteger(hero.lvl) && hero.lvl >= 0 && hero.lvl <= target;
-    const remaining = comparable ? target - hero.lvl : null;
-    if (comparable) remainingLevels += remaining;
-    else unknownEntries++;
-    if (needsUpgrades.checked && !(remaining > 0)) continue;
-    shownHeroes++;
-    let progress = " · Target unavailable";
-    if (target !== null && Number.isInteger(hero.lvl) && hero.lvl >= 0) {
-      const gap = target - hero.lvl;
-      progress = " / " + target + (gap === 0 ? " · At Hero Hall maximum" :
-        gap > 0 ? " · " + gap + " levels to go" : " · Above reference target; check game data");
-    }
-    const active = Number.isFinite(hero.timer) && hero.timer > 0 ? " · Upgrade at export" : "";
-    addItem(heroList, data?.name || buildingName(hero, "Home hero"), levelText(hero) + progress + active);
-  }
-  document.getElementById("hero-progress-message").textContent = !Array.isArray(village.heroes)
-    ? "Hero data missing."
-    : heroHall === null ? "Hero Hall level unavailable."
-    : shownHeroes ? "Hero Hall " + heroHall : "No heroes match this filter.";
-  document.getElementById("remaining-levels").textContent = townHall ? remainingLevels : "—";
-  document.getElementById("unknown-entries").textContent = unknownEntries;
-  document.getElementById("building-filter-message").textContent = needsUpgrades.checked
-    ? (shownEntries ? "" : "No buildings match this filter.")
-    : "";
-
+  renderPlan();
 }
 
 form.addEventListener("submit", function (event) {
@@ -618,45 +197,6 @@ form.addEventListener("submit", function (event) {
   input.value = "";
   importDetails.open = false;
 });
-
-needsUpgrades.addEventListener("change", renderVillage);
-recommendationTownHall.addEventListener("change", () => {
-  if (currentVillage) {
-    renderBuilderCandidates(currentVillage);
-    renderResearchCandidates(currentVillage);
-  }
-});
-
-const perkButtons = document.querySelectorAll("[data-perk]");
-function updatePerkButtons() {
-  for (const button of perkButtons) {
-    button.setAttribute("aria-pressed", String(perks[button.dataset.perk] === Number(button.dataset.discount)));
-  }
-}
-try {
-  const savedPerks = JSON.parse(localStorage.getItem(PERKS_KEY) || "{}");
-  for (const group of ["builder", "research"]) {
-    if ([0, 10, 15, 20].includes(savedPerks?.[group])) perks[group] = savedPerks[group];
-  }
-} catch (error) {
-  document.getElementById("perks-status").textContent = "Saved perks could not be loaded; both boosts are off.";
-}
-updatePerkButtons();
-for (const button of perkButtons) {
-  button.addEventListener("click", () => {
-    const group = button.dataset.perk;
-    const value = Number(button.dataset.discount);
-    perks[group] = perks[group] === value ? 0 : value;
-    updatePerkButtons();
-    try {
-      localStorage.setItem(PERKS_KEY, JSON.stringify(perks));
-      document.getElementById("perks-status").textContent = "Perks saved in this browser.";
-    } catch (error) {
-      document.getElementById("perks-status").textContent = "Perks applied, but could not be saved in this browser.";
-    }
-    renderVillage();
-  });
-}
 
 try {
   const saved = localStorage.getItem(STORAGE_KEY);
