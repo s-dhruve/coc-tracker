@@ -194,21 +194,108 @@ function renderNextUpgrades(plan, village, target) {
   plan.append(grid);
 }
 
+const plannerGoals = {
+  Balanced: [45, 25, 30],
+  "War Power": [25, 15, 60],
+  "Max ASAP": [65, 30, 5]
+};
+let plannerGoal = "Balanced";
+
+// War relevance is a planning estimate for the next level, independent of cost.
+function warRelevance(category, name) {
+  if (["Heroes", "Lab", "Pets"].includes(category)) return 1;
+  if (["Army Camp", "Clan Castle", "Laboratory", "Hero Hall", "Pet House", "Blacksmith",
+       "Barracks", "Dark Barracks", "Spell Factory", "Dark Spell Factory", "Workshop", "Squad Barracks"].includes(name)) return 1;
+  if (category === "Walls") return 0.35;
+  if (/Storage|Collector|Gold Mine|Elixir Drill/.test(name)) return 0.15;
+  return 0.7;
+}
+
+function bestMoves(groups, goal, categories) {
+  const [impactWeight, speedWeight, warWeight] = plannerGoals[goal];
+  const moves = [];
+  for (const category of categories) {
+    for (const row of groups[category].rows) {
+      if (!row.ready) continue;
+      const [, duration, amount, resource] = catalog.find(ref => ref.id === row.id).levels[row.level];
+      const seconds = discounted(duration || 0, boost);
+      const impact = (row.target - row.level) / row.target;
+      const speed = 1 / (1 + seconds / (7 * 86400));
+      const war = warRelevance(category, row.name);
+      const score = impact * impactWeight + speed * speedWeight + war * warWeight;
+      const currency = category === "Walls" && row.level + 1 >= 8 ? "Gold or Elixir" : resource;
+      moves.push({row, category, score, impact, speed, war, seconds, cost: {[currency]: discounted(amount || 0, boost)}});
+    }
+  }
+  moves.sort((a,b) => b.score - a.score || b.row.seconds - a.row.seconds || a.row.name.localeCompare(b.row.name));
+  // Multiple copies of the same building share a recommendation.
+  const seen = new Set();
+  return moves.filter(({row}) => {
+    if (seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  }).slice(0, 3);
+}
+
+function renderBestMoves(plan, groups) {
+  const label = node("label", "Planning goal");
+  label.htmlFor = "planner-goal";
+  const select = node("select", "");
+  select.id = label.htmlFor;
+  for (const goal of Object.keys(plannerGoals)) select.append(node("option", goal));
+  select.value = plannerGoal;
+  select.addEventListener("change", () => {
+    plannerGoal = select.value;
+    renderPlan();
+    byId("planner-goal").focus();
+  });
+  const [impact, speed, war] = plannerGoals[plannerGoal];
+  plan.append(label, select, node("small", "Score weights · Progress gap " + impact + "% · Speed " + speed + "% · War value " + war + "%"));
+  plan.append(node("h3", "Next 3 best moves"));
+  const queues = [
+    ["Builder", [...builderCategories, "Walls"]],
+    ["Laboratory", ["Lab"]],
+    ["Pet House", ["Pets"]]
+  ];
+  for (const [title, categories] of queues) {
+    plan.append(node("h4", title));
+    const list = node("ol", "");
+    list.className = "best-moves";
+    for (const move of bestMoves(groups, plannerGoal, categories)) {
+      const {row} = move;
+      const item = node("li", "");
+      item.append(node("strong", row.name + " · Level " + row.level + " → " + (row.level + 1)),
+        node("small", move.category + " · " + (move.seconds ? timeLabel(move.seconds) : "Instant") + " · Score " + Math.round(move.score) + "/100"),
+        costLabel(move.cost));
+      item.append(node("small", (row.target - row.level) + " of " + row.target + " levels remaining · " +
+        (move.war === 1 ? "High" : move.war >= 0.7 ? "Moderate" : "Low") + " war value"));
+      list.append(item);
+    }
+    plan.append(list.childElementCount ? list : node("p", "No eligible upgrades in this queue."));
+  }
+}
+
 function renderPlan() {
+  const planner = location.hash === "#planner";
   const rush = location.hash === "#rush-fixer";
   const hall = currentVillage.buildings.find(item => item.data === 1000001)?.lvl;
-  const target = rush ? hall - 1 : 19;
+  const target = rush ? hall - 1 : planner ? hall : 19;
   const plan = byId("plan");
   const expanded = new Set([...plan.querySelectorAll("details[open]")].map(d => d.dataset.group));
   plan.replaceChildren();
-  byId("plan-title").textContent = (rush ? "Rush Fixer" : "Left to Max") + (target > 0 ? " · TH" + target : "");
-  for (const link of document.querySelectorAll("nav a")) link.setAttribute("aria-current", link.hash === (rush ? "#rush-fixer" : "#left-to-max") ? "page" : "false");
+  byId("plan-title").textContent = (planner ? "Planner" : rush ? "Rush Fixer" : "Left to Max") + (target > 0 ? " · TH" + target : "");
+  for (const link of document.querySelectorAll("nav a")) link.setAttribute("aria-current", link.hash === (planner ? "#planner" : rush ? "#rush-fixer" : "#left-to-max") ? "page" : "false");
   for (const button of document.querySelectorAll("[data-boost]")) button.setAttribute("aria-pressed", String(+button.dataset.boost === boost));
   if (!Number.isInteger(hall) || hall < 1 || hall > 19 || target < 1) {
     plan.append(node("p", hall === 1 && rush ? "No previous Town Hall." : "A supported Town Hall level is needed."));
     return;
   }
   const {groups, issues} = makePlan(currentVillage, target, hall);
+  if (planner) {
+    renderBestMoves(plan, groups);
+    if (issues.size) plan.append(node("small", [...issues].join(" ")));
+    return;
+  }
   if (rush) {
     renderNextUpgrades(plan, currentVillage, target);
     plan.append(node("h3", "Rush Fix Summary"));

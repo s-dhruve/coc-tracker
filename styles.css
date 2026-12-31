@@ -105,3 +105,43 @@ details[open] > .breakdown-row strong::before { content:"▾ "; }
 
 .next-upgrades { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
 @media (max-width: 540px) { .next-upgrades { grid-template-columns:1fr; } }
+
+.best-moves { padding-left:2rem; }
+.best-moves li { background:#283242; margin:.6rem 0; padding:.8rem; border-radius:8px; }
+.best-moves li::marker { color:#edc571; font-weight:bold; }
+.best-moves small, #planner-goal + small { display:block; color:#c6d1e1; }
+
+/* Ember & Stone follows the active Planner tab, including shared village controls. */
+:root:has(nav a[href="#planner"][aria-current="page"]) {
+  --ember: #ff967d;
+  --stone: #2b2523;
+  --raised: #392f2b;
+  --cream: #fff3e8;
+  --muted: #d4c1b6;
+  color: var(--cream);
+  background: #1b1817;
+
+  & body { background: linear-gradient(180deg, #342723, #1b1817 340px); }
+  & .card { background: var(--stone); border-color: #55443d; }
+  & :is(.builder-tile, .best-moves li, .perks, nav a) { background: var(--raised); }
+  & nav a { color: var(--cream); }
+  & :is(.eyebrow, .builder-tile strong), & .best-moves li::marker { color: var(--ember); }
+  & :is(.hint, .builder-tile small, .best-moves small, #planner-goal + small) { color: var(--muted); }
+  & :is(textarea, select, .perk-buttons button) {
+    color: var(--cream);
+    background: #221d1b;
+    border-color: #91786c;
+  }
+  & textarea::placeholder { color: var(--muted); }
+  & :is(button[type="submit"], nav a[aria-current="page"], .perk-buttons button[aria-pressed="true"]) {
+    background: var(--ember);
+    border-color: var(--ember);
+    color: #281811;
+  }
+  & button[type="submit"]:hover { background: #ffb39e; }
+  & .perk-buttons button:hover { box-shadow: 0 0 0 2px var(--ember); }
+  & :focus-visible { outline: 3px solid var(--ember); outline-offset: 2px; }
+  & .cost-gold { color: #ffd166; }
+  & .cost-elixir { color: #ff91d0; }
+  & .cost-dark { color: #c6a0ff; }
+}
