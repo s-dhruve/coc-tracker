@@ -234,10 +234,21 @@ function bestMoves(groups, goal, categories) {
     if (seen.has(row.id)) return false;
     seen.add(row.id);
     return true;
-  }).slice(0, 3);
+  }).slice(0, 5);
 }
 
-function renderBestMoves(plan, groups) {
+function recommendationItem(move) {
+  const {row} = move;
+  const item = node("li", "");
+  item.append(node("strong", row.name + " · Level " + row.level + " → " + (row.level + 1)),
+    node("small", move.category + " · " + (move.seconds ? timeLabel(move.seconds) : "Instant") + " · Score " + Math.round(move.score) + "/100"),
+    costLabel(move.cost));
+  item.append(node("small", (row.target - row.level) + " of " + row.target + " levels remaining · " +
+    (move.war === 1 ? "High" : move.war >= 0.7 ? "Moderate" : "Low") + " war value"));
+  return item;
+}
+
+function renderBestMoves(plan, groups, expanded) {
   const label = node("label", "Planning goal");
   label.htmlFor = "planner-goal";
   const select = node("select", "");
@@ -251,7 +262,7 @@ function renderBestMoves(plan, groups) {
   });
   const [impact, speed, war] = plannerGoals[plannerGoal];
   plan.append(label, select, node("small", "Score weights · Progress gap " + impact + "% · Speed " + speed + "% · War value " + war + "%"));
-  plan.append(node("h3", "Next 3 best moves"));
+  plan.append(node("h3", "Recommended upgrades"));
   const queues = [
     ["Builder", [...builderCategories, "Walls"]],
     ["Laboratory", ["Lab"]],
@@ -259,19 +270,26 @@ function renderBestMoves(plan, groups) {
   ];
   for (const [title, categories] of queues) {
     plan.append(node("h4", title));
+    const [first, ...alternatives] = bestMoves(groups, plannerGoal, categories);
+    if (!first) {
+      plan.append(node("p", "No eligible upgrades in this queue."));
+      continue;
+    }
     const list = node("ol", "");
     list.className = "best-moves";
-    for (const move of bestMoves(groups, plannerGoal, categories)) {
-      const {row} = move;
-      const item = node("li", "");
-      item.append(node("strong", row.name + " · Level " + row.level + " → " + (row.level + 1)),
-        node("small", move.category + " · " + (move.seconds ? timeLabel(move.seconds) : "Instant") + " · Score " + Math.round(move.score) + "/100"),
-        costLabel(move.cost));
-      item.append(node("small", (row.target - row.level) + " of " + row.target + " levels remaining · " +
-        (move.war === 1 ? "High" : move.war >= 0.7 ? "Moderate" : "Low") + " war value"));
-      list.append(item);
+    list.append(recommendationItem(first));
+    plan.append(list);
+    if (alternatives.length) {
+      const details = node("details", "");
+      details.dataset.group = "alternatives-" + title;
+      details.open = expanded.has(details.dataset.group);
+      const remaining = node("ol", "");
+      remaining.className = "best-moves";
+      remaining.start = 2;
+      for (const move of alternatives) remaining.append(recommendationItem(move));
+      details.append(node("summary", "Show alternatives (" + alternatives.length + ")"), remaining);
+      plan.append(details);
     }
-    plan.append(list.childElementCount ? list : node("p", "No eligible upgrades in this queue."));
   }
 }
 
@@ -292,7 +310,7 @@ function renderPlan() {
   }
   const {groups, issues} = makePlan(currentVillage, target, hall);
   if (planner) {
-    renderBestMoves(plan, groups);
+    renderBestMoves(plan, groups, expanded);
     if (issues.size) plan.append(node("small", [...issues].join(" ")));
     return;
   }
